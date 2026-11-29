@@ -218,3 +218,4 @@ Q22087925		REDIRECT_FIX	2026-11-28	live VIAF redirected / withdrawn redirect=[('
 Q22088235		REDIRECT_REVIEW	2026-11-28	redirect target clashes -> review live_review=['95791284']
 Q22111693		REDIRECT_REVIEW	2026-11-28	redirect target clashes -> review live_review=['9614155769106127880004']
 Q23613275	76414081	INCONSISTENT	2026-11-28	still in old cluster, but ids also moved to ['2153182685026791931'] +frag=['6406167807368018130000'] redirect=[('192662979', None)]
+Q27149951		REDIRECT_REVIEW	2026-11-29	redirect target clashes -> review live_review=['38558466']
