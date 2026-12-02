@@ -97,6 +97,12 @@ class ReportBackend(ABC):
     def get_duplicates(self) -> list[tuple[str, str, str, str]]:
         pass
 
+    def get_check_values(self) -> list[tuple[str, str]]:
+        """(qid, message) of this session's CHECK: errors (see CheckValue).
+
+        Not abstract: a backend without it simply reports none."""
+        return []
+
     @abstractmethod
     def get_duplicate_local_auth_ids(self) -> Iterator[tuple[str, set[str], str]]:
         pass

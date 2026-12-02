@@ -93,6 +93,12 @@ class MariaDbViafReporting(MariaDbDatabaseHandler, ReportBackend):
         )
         return self.execute_query(sql)
 
+    def get_check_values(self) -> list[tuple[str, str]]:
+        return self.execute_query(
+            "SELECT QID, MESSAGE FROM ERRORS WHERE MESSAGE LIKE 'CHECK:%' "
+            "ORDER BY QID LIMIT 1000"
+        )
+
     def get_duplicate_local_auth_ids(self) -> Iterator[tuple[str, set[str], str]]:
         sql = "SELECT QID, LOCAL_AUTH_ID, VIAF_ID FROM DUPLICATE_LOCAL_AUTH_IDS ORDER BY viaf_id, qid, local_auth_id"
         rows = self.execute_query(sql)

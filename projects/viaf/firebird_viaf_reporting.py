@@ -81,6 +81,12 @@ class FirebirdViafReporting(FirebirdDatabaseHandler, viaf.report_backend.ReportB
         sql = "SELECT first 1000 QID, DUPLICATE_QID, LOCAL_AUTH_ID, VIAF_ID FROM DUPLICATES ORDER BY 1, 2"
         return self.execute_query(sql)
 
+    def get_check_values(self) -> list[tuple[str, str]]:
+        return self.execute_query(
+            "SELECT first 1000 QID, MESSAGE FROM ERRORS WHERE MESSAGE LIKE 'CHECK:%' "
+            "ORDER BY QID"
+        )
+
     def get_duplicate_local_auth_ids(self) -> Iterator[tuple[str, set[str], str]]:
         sql = "SELECT QID, LOCAL_AUTH_ID, VIAF_ID FROM DUPLICATE_LOCAL_AUTH_IDS order by viaf_id,qid,local_auth_id"
         rows = self.execute_query(sql)

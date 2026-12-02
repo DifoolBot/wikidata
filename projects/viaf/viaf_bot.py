@@ -11,7 +11,7 @@ import pywikibot as pwb
 import requests
 import viaf.wdqs_client
 from viaf.authority_sources import AuthorityRecord, AuthoritySource
-from viaf.exceptions import QleverQueryError, SkipRecord
+from viaf.exceptions import QleverQueryError, SkipRecord, parse_check_message
 from viaf.paths import DATA_DIR
 # Re-exported: the bot's own callers import these from here.
 from viaf.report_backend import BotState, ReportBackend
@@ -268,6 +268,12 @@ class ViafBot:
             self._report_summary("duplicate items"),
         )
 
+    def generate_check_values_report(self):
+        self.write_to_wiki(
+            self.make_check_values_wikitext(),
+            self._report_summary("identifier values to check"),
+        )
+
     def end_session(self):
         self.report.end_session(self.auth_src.pid)
 
@@ -310,6 +316,9 @@ class ViafBot:
             self.report.run_maintenance()
             self.generate_duplicate_locals_report()
             self.generate_duplicates_report()
+            # ERRORS is emptied by end_session; these rows need a human, so
+            # they go to the wiki page first.
+            self.generate_check_values_report()
             self.end_session()
         return outcome
 
@@ -608,6 +617,30 @@ class ViafBot:
         wikitext = f"{heading}{header}{body}{footer}"
 
         return wikitext
+
+    def make_check_values_wikitext(self) -> str:
+        """Table of identifier values on Wikidata that need fixing by hand
+        (CheckValue errors): malformed, or deleted/unknown at the source.
+
+        Has no '2nd QID' column, so viaf_score leaves this table alone."""
+        body = ""
+        for qid, message in self.report.get_check_values():
+            parsed = parse_check_message(message)
+            if not parsed:
+                continue
+            _pid, value, problem = parsed
+            body += (
+                f"\n|-\n| {{{{Q|{qid}}}}}\n| <nowiki>{value}</nowiki>\n| {problem}"
+            )
+        if not body:
+            return ""
+        heading = self._report_heading()
+        intro = "\nIdentifier values to check"
+        header = (
+            '\n{| class="wikitable sortable" style="vertical-align:bottom;"'
+            "\n|-\n! Item\n! Value\n! Problem"
+        )
+        return f"{heading}{intro}{header}{body}\n|}}"
 
     def write_to_file(self, wikitext) -> None:
         if not wikitext:

@@ -1,7 +1,7 @@
 import requests
 
 import shared_lib.constants as wd
-from viaf.exceptions import SkipRecord
+from viaf.exceptions import CheckValue, SkipRecord
 
 READ_TIMEOUT = 20  # sec
 
@@ -255,11 +255,22 @@ class ReroAuthoritySource(AuthoritySource):
 
 class SelibrAuthoritySource(AuthoritySource):
     def fetch_controlnumber(self, record: AuthorityRecord):
-        url = f"https://libris.kb.se/{record.wikidata_external_id}/data.json"
+        value = record.wikidata_external_id
+        # A Libris-URI is the bare id (e.g. 9qqmf3997044jgst). Values pasted as
+        # a whole URL ('https://libris.kb.se/...#it', '.../bib/...') build a URL
+        # that cannot resolve; flag them for a human rather than guessing which
+        # record was meant (one such 'bib/' value was a book, not the person).
+        if "/" in value or "#" in value:
+            raise CheckValue(self.pid, value, "not a bare Libris id (full URL?)")
+        url = f"https://libris.kb.se/{value}/data.json"
         response = requests.get(url, timeout=READ_TIMEOUT)
+        if response.status_code == 410:
+            raise CheckValue(self.pid, value, "Libris record deleted (410 Gone)")
+        if response.status_code == 404:
+            raise CheckValue(self.pid, value, "not found at Libris (404)")
         if response.status_code != 200:
-            # typical 404 NOT FOUND or 410 GONE
-            raise SkipRecord(f"Status code: {response.status_code}")
+            # 429/5xx and the like: Libris trouble, not a bad value
+            raise SkipRecord(f"Libris status code: {response.status_code}")
         payload = response.json()
         return payload["controlNumber"]
 
