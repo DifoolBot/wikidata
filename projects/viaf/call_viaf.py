@@ -318,7 +318,10 @@ def main() -> None:
         # we stop and resume the same source on the next run. After the final
         # source finishes, enter a cooldown before starting the next full pass
         # from the top.
-        for _ in range(len(pass_pids)):
+        # Items checked in the current pass; a pass that checked nothing does
+        # not chain into another backlog pass (no progress -> no endless loop).
+        pass_checked = 0
+        while True:
             pid = pass_pids[index]
 
             # Don't grow the report page past what editors (and the viaf-score
@@ -350,6 +353,7 @@ def main() -> None:
                 max_duplicates=config.max_duplicates,
             )
             checked, added, not_found = bot.last_stats
+            pass_checked += checked
             run_rows.append(
                 _SourceRun(
                     pid, auth_src.description, outcome.name, checked, added, not_found
@@ -385,7 +389,20 @@ def main() -> None:
                         f"{', '.join(remaining)}"
                     )
                     pwb.output(disposition[0].upper() + disposition[1:] + ".")
-                    return
+                    if pass_checked == 0:
+                        # Nothing was checked this pass: chaining would loop
+                        # without progress. Leave it for the next run.
+                        return
+                    # Go straight on with the backlog while today's VIAF budget
+                    # lasts, instead of leaving it unused until the next run; the
+                    # rate limit (or lag) stops the run as usual.
+                    pass_pids = [p for p in ordered_pids if p in remaining]
+                    pass_kind = "backlog pass"
+                    index = 0
+                    pass_checked = 0
+                    report.save_progress(current_pid=pass_pids[0], cooldown_until=None)
+                    pwb.output(f"Starting the backlog pass at {pass_pids[0]}.")
+                    continue
                 _clear_backlog()
                 resume_at = date.today() + timedelta(days=config.cooldown_days)
                 # No current source: the next pass starts at the top of the order
