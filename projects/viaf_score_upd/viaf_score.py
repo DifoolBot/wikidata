@@ -1284,6 +1284,17 @@ def process_page(
             "Edit conflict on save; page was edited in the final window. "
             "Skipping this run — the next scheduled run will retry."
         )
+    except pywikibot.exceptions.OtherPageSaveError as exc:
+        # page.save() wraps a MaxlagTimeoutError from the edit request in
+        # OtherPageSaveError, so the top-level MaxlagTimeoutError handler
+        # never sees it. Treat it the same way: a clean, self-healing abort.
+        if not isinstance(exc.reason, MaxlagTimeoutError):
+            raise
+        log.warning(
+            "Wikidata maxlag too high at save, aborting this run cleanly "
+            "(scores not saved; the next scheduled run will retry): %s",
+            exc.reason,
+        )
 
 
 # ---------------------------------------------------------------------------
