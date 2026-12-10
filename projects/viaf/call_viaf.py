@@ -247,7 +247,7 @@ def main() -> None:
         active_pids = [
             pid for pid in authority_sources.all_pids() if pid not in ignored
         ]
-        ordered_pids = order_pids(active_pids, config.order)
+        ordered_pids = order_pids(active_pids, config.order, config.last)
         if not ordered_pids:
             disposition = "no active authority sources configured"
             return
@@ -348,6 +348,10 @@ def main() -> None:
             bot = ViafBot(auth_src, report=source_report)
             bot.test = False
             bot.not_found_cutoff = not_found_cutoff
+            if pid in config.only_if_no_other:
+                # Items carrying another active source's id are covered by that
+                # source's own pass (it looks up the same VIAF cluster).
+                bot.exclude_if_has = [p for p in active_pids if p != pid]
             outcome = bot.run_session(
                 output_file=str(DATA_DIR / f"qlever_viaf_index_{pid}.txt"),
                 max_duplicates=config.max_duplicates,

@@ -110,7 +110,7 @@ def main() -> None:
     ignore = set(config.ignore)
     sources = AuthoritySources()
     active = [pid for pid in sources.all_pids() if pid not in ignore]
-    ordered = order_pids(active, config.order)
+    ordered = order_pids(active, config.order, config.last)
 
     if os.environ.get("WD_DB_BACKEND", "").lower() == "mariadb":
         from viaf.mariadb_viaf_reporting import MariaDbViafReporting as Reporting

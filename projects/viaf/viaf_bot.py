@@ -196,6 +196,10 @@ class ViafBot:
         # when set, skip items VIAF returned 'not_found' for (under this source)
         # since this instant, and cache new not_found results
         self.not_found_cutoff: datetime | None = None
+        # when non-empty, the work list leaves out items that carry any of these
+        # properties (config only_if_no_other: e.g. ISNI only for items no other
+        # source's pass covers)
+        self.exclude_if_has: list[str] = []
         # (checked, added, not_found) this run contributed for this source, set
         # by run_session. It is a delta, not the absolute session totals: while
         # a source is resumed across days the ADDED/ERRORS tables carry earlier
@@ -675,13 +679,21 @@ class ViafBot:
                         ?item wdt:{pid} ?local_auth_id .
                         FILTER EXISTS {{?item wdt:P31 wd:Q5}}
                         MINUS {{?item p:P214 ?viaf}}
+                        {exclude}
                         OPTIONAL {{?item p:{pid} ?statement0.
                                     ?statement0 ps:{pid} _:anyValueP245;
                                         wikibase:rank ?rank }}
                         FILTER(?rank != wikibase:DeprecatedRank)
                     }}
                     """
-        query = query_template.format(pid=self.auth_src.pid)
+        exclude = ""
+        if self.exclude_if_has:
+            props = " ".join(f"wdt:{p}" for p in self.exclude_if_has)
+            exclude = (
+                "MINUS { VALUES ?other_prop { " + props + " } "
+                "?item ?other_prop ?other_id }"
+            )
+        query = query_template.format(pid=self.auth_src.pid, exclude=exclude)
         # A failed fetch raises QleverQueryError (caught by iterate_qlever); an
         # empty list here means the query genuinely matched nothing, so the
         # source really is exhausted.

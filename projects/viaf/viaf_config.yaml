@@ -15,13 +15,25 @@ order:
   - P268   # BNF
   - P269   # IdRef ID (SUDOC)
   - P245   # JPG
-  
+
+# Authority sources processed after all the others, in this order. Both were
+# re-enabled 2026-12-10 (suggested by Epìdosis); a dry-run check of 10 items
+# each found the lookup correct (data/check_source_lookup_2026-12-10_0144.md).
+last:
+  - P213   # ISNI: only items with no other source id, see only_if_no_other
+  - P1280  # CONOR.SI ID: ~9 in 10 lookups not_found (VIAF lacks most SIMACOB records)
+
+# Sources that only take items carrying none of the other active sources' ids.
+# VIAF has no ISNI-only clusters, so an item with e.g. a GND id is already
+# covered by the GND pass; ISNI was switched off 2026-07 for false positives,
+# and this keeps it to the items nothing else can reach.
+only_if_no_other:
+  - P213   # ISNI
+
 # Authority sources to skip entirely, by Wikidata property id (PID). These are
 # never processed, even if also listed in "order".
 ignore:
-  - P213   # ISNI (too many false positives)
   - P2163  # FAST ID (nothing found)
-  - P1280  # CONOR.SI ID
   # BNE is mid-migration from the XX-prefixed "Symphony" number (VIAF source
   # SpMaBN, in MARC 035 -- what P950 stores) to an 18-digit Alma control number
   # (BNE v2.0, in MARC 001). Libraries are deleting the old XX/035 entries, so
