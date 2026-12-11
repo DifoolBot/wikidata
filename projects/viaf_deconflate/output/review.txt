@@ -231,3 +231,4 @@ Q50988117		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_rev
 Q51831427		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_review=['198618296', '8786165628866542480005']
 Q52131151		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_review=['76159032777601182422']
 Q53501251		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_review=['77149542609300300788']
+Q55725367		REDIRECT_REVIEW	2026-12-11	redirect target clashes -> review live_review=['130146416']
