@@ -1912,6 +1912,14 @@ def apply_shard(qids: list[str], shard: tuple[int, int] | None) -> list[str]:
     return [q for q in qids if int(q[1:]) % m == i]
 
 
+def redirect_scan_progress(subset: str, shard_spec: str | None) -> tuple[int, int]:
+    """(items in this shard, items still to process) for the cached redirect-scan
+    selection -- offline, no VIAF or Wikidata calls."""
+    qids = apply_shard(fetch_redirect_scan_qids(subset, False), parse_shard(shard_spec))
+    skip = {q for q, _dep in load_skip_set()}
+    return len(qids), sum(1 for q in qids if q not in skip)
+
+
 def main() -> None:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -2030,8 +2038,17 @@ def main() -> None:
                 qids = [q for q in qids if q not in skip_qids]
                 if before != len(qids):
                     print(f"skipped {before - len(qids)} already-processed item(s).")
-                if before and not qids and not args.refresh_selection:
+                if before and not qids and shard:
+                    pwb.warning(
+                        f"SHARD {shard[0]}/{shard[1]} FINISHED: all {before} item(s) "
+                        f"of this shard are processed. Switch machine.conf to another "
+                        f"shard (e.g. {(shard[0] + 1) % shard[1]}/{shard[1]}) or run "
+                        f"without --shard.")
+                elif before and not qids and not args.refresh_selection:
                     warn_cache_exhausted("item")
+                elif shard:
+                    print(f"shard {shard[0]}/{shard[1]}: {len(qids)} item(s) left "
+                          f"to process.")
             qids = qids[: args.max_items]
         for i, qid in enumerate(qids, 1):
             try:

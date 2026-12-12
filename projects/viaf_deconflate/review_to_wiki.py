@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """review_to_wiki.py -- turn the viaf_deconflate review worklist
 (``output/review.txt``) into wikitext: one sortable table per outcome, with QIDs
-as {{Q|...}} and the deprecated VIAF value linked. Pure text -- no pywikibot.
+as {{Q|...}} and the deprecated VIAF value linked. Pure text -- pywikibot is
+only imported for --save (publish to User:Difool/viaf_deconflation).
 
 The state file is tab-separated: QID<TAB>viaf_dep<TAB>outcome<TAB>date<TAB>detail
 (see record_state in deconflate.py). Any *.txt in that shape works, so you can
@@ -11,6 +12,8 @@ Usage:
     python projects/viaf_deconflate/review_to_wiki.py            # -> stdout
     python projects/viaf_deconflate/review_to_wiki.py --out review.wiki
     python projects/viaf_deconflate/review_to_wiki.py output/done.txt
+    python projects/viaf_deconflate/review_to_wiki.py --save --dry-run   # diff only
+    python projects/viaf_deconflate/review_to_wiki.py --save             # publish
 """
 import argparse
 import ast
@@ -21,6 +24,7 @@ from pathlib import Path
 DEFAULT_REVIEW = Path(__file__).resolve().parent / "output" / "review.txt"
 DEFAULT_DONE = Path(__file__).resolve().parent / "output" / "done.txt"
 DEFAULT_CHECKED = Path(__file__).resolve().parent / "output" / "checked.txt"
+PAGE_TITLE = "User:Difool/viaf_deconflation"
 # The clash lists in a detail: live_review=[(old, target, owners), ...] (newer
 # rows) or live_review=['old', ...] (older rows, no owner recorded).
 CLASH_RE = re.compile(r"\b(live_review|wrong)=(\[[^\]]*\])")
@@ -195,15 +199,76 @@ def to_wiki(rows: list[tuple[str, str, str, str, str]]) -> str:
         if outcome in DESCRIPTIONS:
             out.append(DESCRIPTIONS[outcome])
             out.append("")
+        heads = ["#", "Item", "Deprecated VIAF", "Details", "Other item", "Date"]
+        cells = [[str(i), f"{{{{Q|{qid}}}}}", _viaf(dep), _cell(_short_detail(detail)),
+                  _other_items(detail), date]
+                 for i, (qid, dep, _o, date, detail) in enumerate(g, 1)]
+        # Leave out a column that is empty in every row of this table.
+        keep = [c for c in range(len(heads))
+                if c < 2 or any(row[c] for row in cells)]
         out.append('{| class="wikitable sortable"')
-        out.append("! # !! Item !! Deprecated VIAF !! Details !! Other item !! Date")
-        for i, (qid, dep, _o, date, detail) in enumerate(g, 1):
+        out.append("! " + " !! ".join(heads[c] for c in keep))
+        for row in cells:
             out.append("|-")
-            out.append(f"| {i} || {{{{Q|{qid}}}}} || {_viaf(dep)} || "
-                       f"{_cell(_short_detail(detail))} || {_other_items(detail)} || {date}")
+            out.append("| " + " || ".join(row[c] for c in keep))
         out.append("|}")
         out.append("")
     return "\n".join(out)
+
+
+ROW_RE = re.compile(
+    r"^\| \d+ \|\| \{\{Q\|(Q\d+)\}\} \|\| (?:\[https://viaf\.org/viaf/([^/\s]+)/)?",
+    re.MULTILINE)
+
+
+def row_keys(wiki: str) -> set[tuple[str, str]]:
+    """(qid, deprecated viaf) of every table row in a generated page."""
+    return {(q, dep or "") for q, dep in ROW_RE.findall(wiki)}
+
+
+def change_summary(old: str, new: str) -> str:
+    """Edit summary with the row counts, e.g. '193 items (+3 new, -27 resolved)'."""
+    o, n = row_keys(old), row_keys(new)
+    added, gone = len(n - o), len(o - n)
+    parts = [f"+{added} new"] if added else []
+    if gone:
+        parts.append(f"-{gone} resolved")
+    tail = f" ({', '.join(parts)})" if parts else " (details changed)"
+    return f"update review worklist: {len(n)} items{tail}"
+
+
+def save_page(wiki: str, dry_run: bool) -> None:
+    """Save the page as DifoolBot when its text changed; --dry-run shows the diff.
+    pywikibot's configured maxlag applies; a maxlag/HTTP failure raises, so the
+    caller (sync_run.py) just skips the page update and the next run catches up."""
+    import difflib
+
+    import pywikibot as pwb
+
+    from shared_lib.wikidata_site import ensure_login, get_site
+
+    site = get_site()
+    ensure_login()
+    if site.user() != "DifoolBot":
+        raise SystemExit(f"logged in as {site.user()!r}, not DifoolBot -- "
+                         "run from D:\\python\\wikidata (user-config.py)")
+    page = pwb.Page(site, PAGE_TITLE)
+    old = page.text if page.exists() else ""
+    if old.strip() == wiki.strip():
+        print(f"{PAGE_TITLE}: unchanged, nothing to save.")
+        return
+    summary = change_summary(old, wiki)
+    if dry_run:
+        diff = list(difflib.unified_diff(old.splitlines(), wiki.splitlines(),
+                                         "live", "new", n=0, lineterm=""))
+        print("\n".join(diff[:200]))
+        if len(diff) > 200:
+            print(f"... ({len(diff) - 200} more diff lines)")
+        print(f"\n[dry-run] would save {PAGE_TITLE}: {summary}")
+        return
+    page.text = wiki
+    page.save(summary=summary, minor=False, bot=True)
+    print(f"saved {PAGE_TITLE}: {summary}")
 
 
 def main() -> None:
@@ -213,6 +278,10 @@ def main() -> None:
     ap.add_argument("review", nargs="?", default=str(DEFAULT_REVIEW),
                     help="state file to read (default: output/review.txt)")
     ap.add_argument("--out", default=None, help="write wikitext here (else stdout)")
+    ap.add_argument("--save", action="store_true",
+                    help=f"save the page {PAGE_TITLE} as DifoolBot (only if changed)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="with --save: show the diff and summary, save nothing")
     args = ap.parse_args()
 
     if not Path(args.review).exists():
@@ -222,6 +291,11 @@ def main() -> None:
     if Path(args.review).resolve() == DEFAULT_REVIEW.resolve():
         rows = latest_open(rows, DEFAULT_DONE, DEFAULT_CHECKED)
     wiki = to_wiki(rows)
+    if args.save or args.dry_run:
+        if Path(args.review).resolve() != DEFAULT_REVIEW.resolve():
+            raise SystemExit("--save only publishes the default output/review.txt")
+        save_page(wiki, args.dry_run)
+        return
     if args.out:
         Path(args.out).write_text(wiki, encoding="utf-8")
         print(f"wrote {len(rows)} row(s) to {args.out}")
