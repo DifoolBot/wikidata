@@ -1,10 +1,46 @@
 # add_class TODO
 
+- **English descriptions on the classes we use** (user, 2026-12-11, s10al review): every class QID our batches add as
+  P31/P279 value should have an en description, and probably its parents up the P279 chain too (e.g. care farm Q260696
+  has none). Steps: collect the distinct values from the run files (helpers/s10_names.txt + the qs_en_*_torun.txt files),
+  walk their P279 parents a few levels (QLever), list those without description/en (fall back: mul has no descriptions),
+  draft en descriptions from the enwiki lead / class definition for the user to review, then add them as a batch.
+
+- **Merges / deletion from ibxo1** (user, 2026-12-05; the user does these):
+  - Taxon twins (output/ibxo1_twins.tsv), merge into the lower QID: Hypsigenyinae Q131904831 -> Q143751;
+    Crucibulum (fungus) Q141561466 -> Q4939996; Haniwa (trilobite) Q141692790 -> Q21446155.
+  - Deletion request: Evandale Road Q141287257 (enwiki sitelink redirects to List of road routes in Tasmania#B10 to B50;
+    got P31 from batch #81379).
+  - From ibxo2a: merge the duplicate class 'former constituency of the Arunachal Pradesh Legislative Assembly' Q124339630 -> Q124339599
+    (ibxo2a uses Q124339599); '17 Japan Concert Q141304973 (sitelink redirects to List of Seventeen live performances, 0 statements) -> merge into Q28848914 or delete.
+  Done 2026-12-05: Q122642886 idealization -> Q1656690; Motor Z50A Q141694273 -> Honda Z50A Q5892812.
+
+- **Engrossing (law) Q3604062** (user, 2026-12-04, q3 part 3): the page covers three offences ('Engrossing, forestalling
+  and regrating were marketing offences in English, Welsh and Irish common law'), so it describes several topics. Left as
+  drafted for now (P31 criminal offence Q117849106). Later: run the 'Pages about several things' ladder (RULES.md; 7b one
+  class true for all three vs 8 Q21484471 + P921), check whether forestalling / regrating have their own items, and check
+  the other-language sitelinks (which concept they are about).
+
+- **501(c) refinement of already-done items** (user, 2026-12-02): apply the c501 model (RULES.md: P31 = kind of
+  organization from the lead + P1454 legal form = 501(c)(x) organization, only when the item itself is the organization)
+  to items we classified earlier. 302 done items have a 501(c) lead: output/c501_done_todo.tsv (qid, status, lead).
+  Steps: read their current P31 live (ours = single, unreferenced); where our P31 is generic (organization Q43229,
+  nonprofit Q163740 ...) or P31 501(c)(x) organization itself, refine to the kind from the lead (-old +new, removal first,
+  only own unreferenced statements); add P1454 where missing; skip items others have edited since. Draft as a batch for review.
+
 - **Mixed disambiguation items - need to be split** (user, 2026-11-25): before any P31 Wikimedia disambiguation page
   (Q4167410), check that every sitelink is a disambiguation page (page_props 'disambiguation' on each wiki's replica).
   If not, the item mixes a disambiguation page with an article/redirect: no P31, put it here to be split.
+  - Q7137228 (2026-11-29): enwiki 'Paris by Night 38' = one program article, viwiki 'Danh sách chương trình Paris By Night thập niên 1990' = list (label + P31 list article follow the vi list). Split: enwiki sitelink to a new item P31 direct-to-video film Q120243801 + P179 Paris by Night Q7137214.
   - Q138349292 Premiership of Shinzo Abe: enwiki = disambiguation; jawiki 安倍政権 = redirect to 安倍内閣 (Abe cabinet).
     Split: the enwiki disambiguation to its own item, or move the ja sitelink to the item of 安倍内閣.
+  - Q2746009 Kommando (2026-12-01, q2; user: 'more like a term on en'): enwiki = article about the word (German/Dutch/Afrikaans
+    term for special police and military units; also the camp term); cawiki / frwiki 'Kommando (camp)' / plwiki 'Komando (III Rzesza)'
+    = the Nazi concentration-camp work detail (labour unit / subcamp). Not a disambiguation mix but a word-vs-concept mix: split the
+    enwiki sitelink off (or move ca/fr/pl to a 'Kommando (concentration camp work unit)' item), then classify each.
+  - Q1465862 Rayleigh criterion (2026-11-30, q1): enwiki = disambiguation; de/es/it/pl/sv/zh = articles on the optical
+    resolution criterion (P138 Lord Rayleigh, Freebase id). Split: the enwiki disambiguation to its own item; the item stays the
+    optical criterion (class to choose later).
 
 - **Label check: Q3592878** (user, 2026-11-25, aspfam3 review): the Wikidata label 'Evolution of highest point of
   France' differs from the enwiki title 'History of the highest point in France'. Check the labels (en/mul, and
@@ -22,6 +58,9 @@
   (run("en", ...)). Plan: label = current title (drop disambiguator; lowercase common-noun head per the aspect-label
   rule), only when the label is an old title of the page; old label -> alias. Scope: all our booked items with a moved
   page, not only aspfam3.
+  User 2026-12-03: also Q5098253 'Children's books about death' (en label differs from the enwiki title; item still
+  open, not booked) -> widen the scope to OPEN items too: scan the todo list (en label vs current enwiki title) and fix
+  them in the same reviewed label batch.
 
 - **Statements from {{Infobox TV advert}}** (user, 2026-11-19, from Go On Lad Q5574893): our 14 P31 television
   advertisement items (output/films_added.tsv) and other pages using the infobox carry structured fields: client
@@ -300,3 +339,15 @@ Our own 3 items are in output/qs_en_fix_classes_all.txt.
 
 - Later round (extras, user 2026-11-26): end dates / states on former things that the lead states: P576 dissolved/demolished date, P3999 closure date, P5817 state of use, P5816 state of conservation (see FORMER_MODEL.md). Not in the P31/P279 rounds.
 - Later round (user 2026-11-26): proposed / planned / cancelled structures that add_class gave the plain kind (railway station, tunnel ...) -> P31 a project descendant (proposed railway station Q28109487, proposed tunnel Q27464969, proposed building or structure Q811683 ...). Find them by lead words (proposed / planned / cancelled / never built) on done_en items.
+  2026-12-01: Hroptatyr undid catset5's P31 public holiday on Q4971409 British National Day ('nonsense') and set P31 proposed
+  entity Q64728694 + P17 UK. Lead scan of run batches: output/proposed_candidates.tsv (97 rows; incl. false positives such as
+  'method proposed by X', Tariff of 1833, Leitner system - screen per row).
+- Later round (user 2026-12-09): items classified only by WHAT KIND OF LEGAL BODY they are (P31 nonprofit organization Q163740,
+  charitable organization Q708676, organization Q43229, foundation Q157031, company Q783794, state-owned enterprise Q270791 ...)
+  should also get a class for WHAT THEY DO (health authority, school board, hospital, museum, broadcaster ...), kept beside the
+  legal-form class. Trigger case: Manitoba regional health authorities - Winnipeg RHA Q6352502 and Interlake-Eastern RHA Q6046842
+  are P31 nonprofit organization only, Prairie Mountain Health Q7988229 P31 organization + charitable organization; Southern
+  Regional Health Authority Q7570392 got P31 health authority Q136462915 (s10ah). Plan: list done_en items (and other enwiki
+  items) whose only P31 values are legal-form / generic organization classes, group by lead head noun / kind phrase, draft the
+  functional class per family (add, do not replace). Includes our own org-slice drafts that used P31 organization / nonprofit
+  organization as fallback (s10ae..s10ah).
