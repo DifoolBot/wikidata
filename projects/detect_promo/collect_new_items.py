@@ -38,6 +38,7 @@ from collections import Counter, defaultdict
 # Same-directory import: reuse the scorer's API plumbing and payload logic so the
 # two tools stay in lockstep. sys.path[0] is this script's dir when run directly.
 import detect_promo.detect_promo_accounts as dp
+import detect_promo.refcheck as rc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(HERE, "data")
@@ -280,6 +281,21 @@ def score_new_accounts(
         burst_max[u] = dp.ui_bursts(dp.get_contribs(u, limit=500))[0]
     for r in shortlist:
         r["ui_burst_max"] = burst_max.get(r["user"])
+    # refcheck -- which references survive once the creator's own cluster sites,
+    #   blocklisted / suspect / social / self-published / directory sources are
+    #   stripped (see refcheck.py). No extra entity fetches: the cluster items are
+    #   all in ent_map already; one call for the blocklist page.
+    if shortlist:
+        rules = rc.load_blocklist(dp.api_get)
+        for r in shortlist:
+            own_q = own_by_user[r["user"]]
+            r["refcheck"] = rc.refcheck(
+                ent_map.get(r["qid"], {}),
+                [ent_map[q] for q in own_q - {r["qid"]} if q in ent_map],
+                own_q,
+                r["user"],
+                rules,
+            )
     shortlist.sort(key=lambda r: r["score"], reverse=True)
     stats = {
         "new_account_items": len(new_items),
@@ -287,6 +303,8 @@ def score_new_accounts(
         "shielded_by_sitelink": n_shielded,
         "scored_zero": n_zero,
         "flagged_ge2": len(shortlist),
+        "referenced_ge2": sum(1 for r in shortlist if r.get("refcheck", {}).get("refs_total")),
+        "self_only_ge2": sum(1 for r in shortlist if r.get("refcheck", {}).get("self_only")),
         "new_account_p31": p31.most_common(20),
     }
     return shortlist, stats

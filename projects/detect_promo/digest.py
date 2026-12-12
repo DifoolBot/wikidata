@@ -12,6 +12,8 @@ Usage (from repo root):
     python projects/detect_promo/digest.py --days 30 --md      # last 30 days, markdown
     python projects/detect_promo/digest.py --min-score 7       # the promo core only
     python projects/detect_promo/digest.py --mixed             # mixed-modality clusters only
+    python projects/detect_promo/digest.py --min-score 7 --self-only   # RfD worklist (refcheck)
+    python projects/detect_promo/digest.py --days 30 --domains # blocklist-candidate harvest
 """
 
 import argparse
@@ -69,7 +71,14 @@ def tells(r: dict) -> str:
         t.append("cluster=%d/%gm" % (n, r.get("cluster_span_min") or 0))
     if (r.get("ui_burst_max") or 0) >= UI_BURST_MIN:
         t.append("UI-burst=%d" % r["ui_burst_max"])
-    if (r.get("refs_on_fresh_item") or 0) >= 3:
+    rc = r.get("refcheck")
+    if rc and rc.get("refs_total"):
+        if rc.get("self_only"):
+            t.append("refs=%d SELF-ONLY" % rc["refs_total"])
+        else:
+            t.append("refs=%d indep=%d(%s)" % (rc["refs_total"], rc["indep_domains"],
+                                             ",".join(rc.get("indep_domain_list", [])[:3])))
+    elif (r.get("refs_on_fresh_item") or 0) >= 3:
         t.append("refs=%d" % r["refs_on_fresh_item"])
     if r.get("has_sitelink"):
         t.append("SHIELDED")
@@ -100,7 +109,8 @@ def print_census(days: list[dict]) -> None:
         )
 
 
-def collect_shortlist(days: list[dict], min_score: int, mixed_only: bool) -> list[dict]:
+def collect_shortlist(days: list[dict], min_score: int, mixed_only: bool,
+                      self_only: bool = False) -> list[dict]:
     """Union of every day's shortlist, deduped by QID (keep highest score)."""
     by_qid: dict[str, dict] = {}
     for d in days:
@@ -109,6 +119,8 @@ def collect_shortlist(days: list[dict], min_score: int, mixed_only: bool) -> lis
             if r.get("score", 0) < min_score:
                 continue
             if mixed_only and r.get("cluster_modality") != "mixed":
+                continue
+            if self_only and not (r.get("refcheck") or {}).get("self_only"):
                 continue
             r = {**r, "date": day}
             prev = by_qid.get(r["qid"])
@@ -142,10 +154,36 @@ def print_shortlist(rows: list[dict], top: int, md: bool) -> None:
     )
     mixed = sum(1 for r in rows if r.get("cluster_modality") == "mixed")
     circ = sum(1 for r in rows if r.get("circular_strong"))
+    checked = [r for r in rows if r.get("refcheck")]
+    if checked:
+        refd = [r for r in checked if r["refcheck"].get("refs_total")]
+        so = sum(1 for r in refd if r["refcheck"].get("self_only"))
+        print(
+            f"\nrefcheck ({len(checked)} rows checked): {len(refd)} referenced, of which "
+            f"{so} SELF-ONLY (no reference left once own-cluster / blocklist / suspect / "
+            f"social / self-published / directory sources are stripped)"
+        )
     print(
         f"\nof {len(rows)}: {sig} match the user=subject + own-site + self-id vanity shape; "
         f"{circ} have a founder<->company circular link; {mixed} are mixed-modality clusters."
     )
+
+
+def print_domains(rows: list[dict], top: int) -> None:
+    """Blocklist harvest: 'independent' domains ranked by how many distinct
+    promo accounts cite them. A domain several unrelated vanity accounts use to
+    cite themselves is a paid-placement candidate -- for the user to judge and
+    add to User:Difool/URL-deprecation-blocklist (this tool never edits it)."""
+    users: dict[str, set] = {}
+    for r in rows:
+        for d in (r.get("refcheck") or {}).get("indep_domain_list", []):
+            users.setdefault(d, set()).add(r["user"])
+    ranked = sorted(users.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    print(f"\n=== DOMAINS cited as 'independent' by promo accounts (top {top}) ===")
+    for d, us in ranked[:top]:
+        if len(us) < 2:
+            break
+        print(f"{len(us):>3} accounts | {d} | e.g. {', '.join(sorted(us)[:3])}")
 
 
 def main() -> None:
@@ -158,6 +196,10 @@ def main() -> None:
     ap.add_argument("--top", type=int, default=40, help="max shortlist rows to show")
     ap.add_argument("--mixed", action="store_true", help="only mixed-modality clusters")
     ap.add_argument("--md", action="store_true", help="markdown table output")
+    ap.add_argument("--self-only", action="store_true",
+                    help="only rows whose references are all self/non-independent (RfD worklist)")
+    ap.add_argument("--domains", action="store_true",
+                    help="also list 'independent' domains cited by >=2 promo accounts (blocklist harvest)")
     args = ap.parse_args()
 
     days = load_days(args.data_dir, args.days)
@@ -165,8 +207,10 @@ def main() -> None:
         print(f"No day files in {args.data_dir} (run collect_new_items.py first).")
         return
     print_census(days)
-    rows = collect_shortlist(days, args.min_score, args.mixed)
+    rows = collect_shortlist(days, args.min_score, args.mixed, args.self_only)
     print_shortlist(rows, args.top, args.md)
+    if args.domains:
+        print_domains(collect_shortlist(days, args.min_score, False), args.top)
 
 
 if __name__ == "__main__":

@@ -76,6 +76,33 @@ The daily snapshot is a local scheduled task (`collect_new_items.py`, writes to
 human-readable "Wikidata user interface" — matching the display name silently
 zeroes every `via_ui`/`ui_frac` signal.
 
+### Reference independence (`refcheck.py`, since 2026-12-13)
+
+Fresh promo items increasingly arrive *referenced* (Aug 62% → Nov 84% of the
+score≥7 core), but mostly by themselves. Every shortlist row now carries a
+`refcheck` block: each reference is classed `own` (official website P856 of
+**any** item in the creator's cluster — person ↔ company ↔ book — or a domain
+with the subject's/creator's name), `blocklist` (rules read live from
+[User:Difool/URL-deprecation-blocklist](https://www.wikidata.org/wiki/User:Difool/URL-deprecation-blocklist),
+cached in `data/blocklist_cache.json`), `suspect` (paid-feature domains not yet
+on the list, `SUSPECT_RE`), `social`, `selfpub`, `directory`, `registry`,
+`wikimedia`, `stated_in_own/other`, or `independent` (what a human still has to
+judge). `indep_domains` = distinct independent domains; `self_only` = referenced
+but 0 left. No extra entity fetches (the cluster is already in `ent_map`); one
+call for the blocklist page.
+
+```bash
+python -m detect_promo.digest --min-score 7 --self-only   # RfD worklist
+python -m detect_promo.digest --days 30 --domains         # blocklist-candidate harvest
+python -m detect_promo.refcheck --day data/<date>.json    # back-check an older day (re-fetches)
+```
+
+Sample of 100 surviving score≥7 items (Oct–Nov): 58 self-only; all 18 items
+judged by hand to have real coverage kept ≥1 independent domain. `--domains`
+ranks "independent" domains by distinct promo accounts citing them — candidates
+for the user to add to the blocklist (the tool never edits that page). Move a
+`SUSPECT_RE` pattern out once it is on the page.
+
 ### Tracking deletions (validation loop)
 
 ```bash
