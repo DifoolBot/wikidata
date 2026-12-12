@@ -13,10 +13,17 @@ Usage:
     python projects/viaf_deconflate/review_to_wiki.py output/done.txt
 """
 import argparse
+import ast
+import re
 from collections import OrderedDict
 from pathlib import Path
 
 DEFAULT_REVIEW = Path(__file__).resolve().parent / "output" / "review.txt"
+DEFAULT_DONE = Path(__file__).resolve().parent / "output" / "done.txt"
+DEFAULT_CHECKED = Path(__file__).resolve().parent / "output" / "checked.txt"
+# The clash lists in a detail: live_review=[(old, target, owners), ...] (newer
+# rows) or live_review=['old', ...] (older rows, no owner recorded).
+CLASH_RE = re.compile(r"\b(live_review|wrong)=(\[[^\]]*\])")
 
 # Outcomes shown first (most attention needed); anything else follows, as-seen.
 ORDER = [
@@ -24,6 +31,60 @@ ORDER = [
     "INCONSISTENT", "PROBABLY_CONFLATED", "CORRECT_AS_OF_NOW",
     "LIST_REDIRECT", "LIST_ABANDONED", "INSUFFICIENT",
 ]
+
+
+TERMS = [
+    "'''Terms used on this page'''",
+    "* '''Old cluster:''' the VIAF cluster on the item that is deprecated as a "
+    "conflation (the ''Deprecated VIAF'' column).",
+    "* '''New cluster:''' a VIAF cluster found by looking up one of the item's "
+    "authority ids (GND, LC, ISNI&hellip;) in VIAF now.",
+]
+
+# One-line explanation printed under each section heading.
+DESCRIPTIONS = {
+    "AMBIGUOUS_SHARED_ID":
+        "The item's ids have moved out of the old cluster, but the cluster still "
+        "holds an id that fits this item (a shared id, or an ISNI/FAST-type id). "
+        "No other Wikidata item has the cluster as its own VIAF id, so it's "
+        "unclear whether the conflation is really gone.",
+    "DUPLICATE_RANK":
+        "The same VIAF value is on the item twice: once at normal rank and once "
+        "deprecated as a conflation. One of the two statements is wrong.",
+    "INCONSISTENT":
+        "The item's ids are split over more than one large new cluster, or a "
+        "normal-rank VIAF on the item disagrees. The item may mix two people, or "
+        "VIAF may simply not have merged one person's clusters. The bot won't "
+        "choose between them.",
+    "PROBABLY_CONFLATED":
+        "The old cluster still holds an id that isn't on this item and isn't "
+        "linked to any other item. It may belong to another person, so the "
+        "conflation is unclear.",
+    "CORRECT_AS_OF_NOW":
+        "VIAF has fixed the old cluster, and the bot has made it normal rank "
+        "again. It's listed because some of the item's ids also turn up in "
+        "another new cluster, so check that the item isn't two people.",
+    "LIST_REDIRECT":
+        "The old cluster now redirects to another cluster. Check whether the "
+        "target is the right VIAF for this item.",
+    "INSUFFICIENT":
+        "The item has no authority ids the bot could check against VIAF, so "
+        "there isn't enough evidence to decide.",
+    "REDIRECT_REVIEW":
+        "A normal-rank VIAF on the item now redirects, but the redirect target "
+        "is already on another item. Possibly a duplicate item or a conflation. "
+        "The ''Other item'' column shows the redirect and the item that has the "
+        "target (empty for rows checked before this was recorded).",
+    "REDIRECT_FIX":
+        "The bot deprecated a normal-rank VIAF that now redirects or was "
+        "withdrawn. The item still has another VIAF that couldn't be confirmed "
+        "and needs checking.",
+    "RELABEL_ONLY":
+        "The old cluster no longer holds this person; the new cluster is already "
+        "on the item. The bot changed the deprecation reason to \"refers to a "
+        "different subject\". The item has another VIAF that couldn't be "
+        "confirmed and needs checking.",
+}
 
 
 def parse(path: str) -> list[tuple[str, str, str, str, str]]:
@@ -56,6 +117,70 @@ def _viaf(value: str) -> str:
     return f"[https://viaf.org/viaf/{value}/ {value}]" if value else ""
 
 
+def latest_open(rows, done_path: Path | None, checked_path: Path | None = None):
+    """Keep the last line per (qid, viaf_dep) -- a re-check appends a fresh one --
+    and drop keys the bot has since settled (a done.txt line of the same key
+    dated AFTER the review line; a same-day pair is an edit that still needs a
+    human, which record_state writes to both files)."""
+    last: "OrderedDict[tuple[str, str], tuple]" = OrderedDict()
+    for r in rows:
+        last.pop((r[0], r[1]), None)
+        last[(r[0], r[1])] = r
+    if done_path and done_path.exists():
+        # The latest done.txt line per key; when it is newer than the review line
+        # it is the current state: a plain edit settles the row (drop it), an edit
+        # whose outcome still needs a human replaces the stale review line.
+        done: dict[tuple[str, str], tuple] = {}
+        # checked.txt (scanned, nothing to do) settles a row the same way.
+        lines = parse(str(done_path))
+        if checked_path and checked_path.exists():
+            lines += parse(str(checked_path))
+        for d in lines:
+            k = (d[0], d[1])
+            if k not in done or d[3] >= done[k][3]:
+                done[k] = d
+        kept: "OrderedDict[tuple[str, str], tuple]" = OrderedDict()
+        for k, r in last.items():
+            d = done.get(k)
+            if d is None or d[3] <= r[3]:
+                kept[k] = r
+            elif _needs_human(d):
+                kept[k] = d
+        last = kept
+    return list(last.values())
+
+
+def _needs_human(row) -> bool:
+    """Whether a state line still needs a human (a review outcome or a clash)."""
+    return (row[2] in ORDER or row[2] == "REDIRECT_REVIEW"
+            or "live_review=" in row[4] or "rival_review=" in row[4])
+
+
+def _other_items(detail: str) -> str:
+    """'old → target, on {{Q|owner}}' for each clash recorded in the detail."""
+    out = []
+    for _kind, lst in CLASH_RE.findall(detail):
+        try:
+            entries = ast.literal_eval(lst)
+        except (ValueError, SyntaxError):
+            continue
+        for e in entries:
+            if not isinstance(e, tuple) or len(e) < 3:
+                continue  # older row: no owner recorded
+            old, target, owners = (str(x) for x in e[:3])
+            qids = re.findall(r"Q\d+", owners)
+            where = ", ".join(f"{{{{Q|{q}}}}}" for q in qids)
+            if "deprecated here" in owners:
+                where = "this item (deprecated)"
+            out.append(f"{old} &rarr; {_viaf(target)}" + (f", on {where}" if where else ""))
+    return "<br>".join(out)
+
+
+def _short_detail(detail: str) -> str:
+    """The detail without the clash lists (they move to the Other item column)."""
+    return CLASH_RE.sub("", detail).strip()
+
+
 def to_wiki(rows: list[tuple[str, str, str, str, str]]) -> str:
     groups: "OrderedDict[str, list]" = OrderedDict()
     for r in rows:
@@ -63,16 +188,19 @@ def to_wiki(rows: list[tuple[str, str, str, str, str]]) -> str:
     keys = [o for o in ORDER if o in groups] + [o for o in groups if o not in ORDER]
 
     out = [f"Review worklist &mdash; {len(rows)} item(s), "
-           f"generated from <code>output/review.txt</code>.", ""]
+           f"generated from <code>output/review.txt</code>.", "", *TERMS, ""]
     for outcome in keys:
         g = sorted(groups[outcome], key=lambda r: int(r[0][1:]))
         out.append(f"== {outcome} ({len(g)}) ==")
+        if outcome in DESCRIPTIONS:
+            out.append(DESCRIPTIONS[outcome])
+            out.append("")
         out.append('{| class="wikitable sortable"')
-        out.append("! # !! Item !! Deprecated VIAF !! Details !! Date")
+        out.append("! # !! Item !! Deprecated VIAF !! Details !! Other item !! Date")
         for i, (qid, dep, _o, date, detail) in enumerate(g, 1):
             out.append("|-")
             out.append(f"| {i} || {{{{Q|{qid}}}}} || {_viaf(dep)} || "
-                       f"{_cell(detail)} || {date}")
+                       f"{_cell(_short_detail(detail))} || {_other_items(detail)} || {date}")
         out.append("|}")
         out.append("")
     return "\n".join(out)
@@ -91,6 +219,8 @@ def main() -> None:
         print(f"no such file: {args.review}")
         return
     rows = parse(args.review)
+    if Path(args.review).resolve() == DEFAULT_REVIEW.resolve():
+        rows = latest_open(rows, DEFAULT_DONE, DEFAULT_CHECKED)
     wiki = to_wiki(rows)
     if args.out:
         Path(args.out).write_text(wiki, encoding="utf-8")

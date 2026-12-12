@@ -29596,3 +29596,8 @@ Q56006831		LIVE_VIAF_OK	2026-12-11	live VIAF value(s) all valid clusters
 Q56007363		LIVE_VIAF_OK	2026-12-11	live VIAF value(s) all valid clusters
 Q56019871		LIVE_VIAF_OK	2026-12-11	live VIAF value(s) all valid clusters
 Q56024611		LIVE_VIAF_OK	2026-12-11	live VIAF value(s) all valid clusters
+Q11924700		LIVE_VIAF_OK	2026-12-12	live VIAF value(s) all valid clusters
+Q1265467		LIVE_VIAF_OK	2026-12-12	live VIAF value(s) all valid clusters
+Q1715552		LIVE_VIAF_OK	2026-12-12	live VIAF value(s) all valid clusters
+Q1750468		LIVE_VIAF_OK	2026-12-12	live VIAF value(s) all valid clusters
+Q2426347		LIVE_VIAF_OK	2026-12-12	live VIAF value(s) all valid clusters

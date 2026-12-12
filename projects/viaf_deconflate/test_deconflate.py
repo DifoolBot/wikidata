@@ -451,22 +451,86 @@ class _FakeViaf:
 
 def test_live_redirect_target_added_when_unused():
     viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999")})
-    red, wdn, rev = d.resolve_live_status(viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=False)
-    assert red == [("OLD", "999")] and not wdn and not rev
+    red, wdn, rev, wrg = d.resolve_live_status(viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=False)
+    assert red == [("OLD", "999")] and not wdn and not rev and not wrg
 
 
 def test_live_redirect_target_already_on_item():
     viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999")})
-    red, wdn, rev = d.resolve_live_status(
+    red, wdn, rev, wrg = d.resolve_live_status(
         viaf, "Q1", ["OLD"], v_all={"OLD", "999"}, do_wdqs=False)
     assert red == [("OLD", None)]          # target present -> just deprecate old
+
+
+def test_live_redirect_into_deprecated_cluster_goes_to_review():
+    # VIAF folded the live value into a cluster this item deprecated (conflation).
+    viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999")})
+    red, wdn, rev, wrg = d.resolve_live_status(
+        viaf, "Q1", ["OLD"], v_all={"OLD", "999"}, do_wdqs=False, v_deprecated={"999"})
+    assert rev == [("OLD", "999", "Q1 (deprecated here)")] and not red and not wrg
 
 
 def test_live_redirect_target_on_other_item_goes_to_review(monkeypatch):
     monkeypatch.setattr(d, "_items_with_viaf", lambda cid, qid: {"Q2"})
     viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999")})
-    red, wdn, rev = d.resolve_live_status(viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=True)
-    assert rev == ["OLD"] and not red and not wdn
+    red, wdn, rev, wrg = d.resolve_live_status(viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=True)
+    assert rev == [("OLD", "999", "Q2")] and not red and not wdn and not wrg
+
+
+def _target(wkp=()):
+    t = ViafLookupResult(ViafStatus.FOUND)
+    t.source_mapping = {"DNB": [("other-gnd", "")]}
+    if wkp:
+        t.source_mapping[d.WKP] = [(q, "") for q in wkp]
+    return t
+
+
+def _clash_setup(monkeypatch, *, overlap=False, names=None):
+    monkeypatch.setattr(d, "_items_with_viaf", lambda cid, qid: {"Q2"})
+    monkeypatch.setattr(d, "_matching_ids",
+                        lambda qid, c, ids: ["DNB:x"] if overlap else [])
+    names = names or {"Q1": {"narayana pandit"}, "Q2": {"narayan pandit"}}
+    monkeypatch.setattr(d, "_item_names", lambda q: names.get(q, set()))
+
+
+def test_live_redirect_to_other_persons_cluster_is_wrong(monkeypatch):
+    _clash_setup(monkeypatch)
+    viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999"),
+                      "999": _target(wkp=["Q2"])})
+    red, wdn, rev, wrg = d.resolve_live_status(
+        viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=True, match_ids=["id"])
+    assert wrg == [("OLD", "999", "Q2")] and not rev and not red
+
+
+def test_live_redirect_target_sharing_an_id_goes_to_review(monkeypatch):
+    _clash_setup(monkeypatch, overlap=True)
+    viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999"),
+                      "999": _target(wkp=["Q2"])})
+    _r, _w, rev, wrg = d.resolve_live_status(
+        viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=True, match_ids=["id"])
+    assert rev and not wrg
+
+
+def test_live_redirect_target_linked_to_this_item_goes_to_review(monkeypatch):
+    _clash_setup(monkeypatch)
+    viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999"),
+                      "999": _target(wkp=["Q1"])})
+    _r, _w, rev, wrg = d.resolve_live_status(
+        viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=True, match_ids=["id"])
+    assert rev and not wrg
+
+
+def test_live_redirect_target_owner_same_name_goes_to_review(monkeypatch):
+    _clash_setup(monkeypatch, names={"Q1": {"klaus richter"}, "Q2": {"klaus richter"}})
+    viaf = _FakeViaf({"OLD": ViafLookupResult(ViafStatus.REDIRECT, "999"),
+                      "999": _target(wkp=["Q2"])})
+    _r, _w, rev, wrg = d.resolve_live_status(
+        viaf, "Q1", ["OLD"], v_all={"OLD"}, do_wdqs=True, match_ids=["id"])
+    assert rev and not wrg
+
+
+def test_norm_name_folds_case_accents_punctuation():
+    assert d._norm_name("Édouard  Moreau-Bauvière") == "edouard moreau bauviere"
 
 
 def test_live_withdrawn_and_found():
@@ -474,7 +538,7 @@ def test_live_withdrawn_and_found():
         "A": ViafLookupResult(ViafStatus.ABANDONED),
         "B": ViafLookupResult(ViafStatus.FOUND),
     })
-    red, wdn, rev = d.resolve_live_status(viaf, "Q1", ["A", "B"], v_all=set(), do_wdqs=False)
+    red, wdn, rev, wrg = d.resolve_live_status(viaf, "Q1", ["A", "B"], v_all=set(), do_wdqs=False)
     assert wdn == ["A"] and not red and not rev   # FOUND is left alone
 
 

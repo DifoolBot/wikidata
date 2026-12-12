@@ -23,7 +23,6 @@ Q6107479	30599002	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on t
 Q7528143	53672979	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q7329718	51706878	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['103441190']
 Q7437478	284142770	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
-Q21611972	290227236	AMBIGUOUS_SHARED_ID	2026-08-28	old cluster still carries an id that applies to this item (ISNI 0000000395470162) and no other item is confirmed to own it -> ambiguous, needs a human
 Q99041	7303147967371284200009	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q5811047	221044950	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q1793914	85175607	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
@@ -40,7 +39,6 @@ Q95330137	55562647	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on 
 Q63762603	54907401	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['172280802']
 Q95246944	59827570	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q95247765	265015239	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
-Q1773966	23005587	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['2510159820907014000003', '64830735']
 Q3182765	120699644	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q95189564	8103454	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['119812090']
 Q94822353	309667040	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
@@ -54,20 +52,15 @@ Q95799398	306226731	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on
 Q29039541	305089369	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q95810982	70242586	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q95813587	9592839	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
-Q3189697	1426795	AMBIGUOUS_SHARED_ID	2026-08-28	old cluster still carries an id that applies to this item (ISNI 0000000034589213) and no other item is confirmed to own it -> ambiguous, needs a human
 Q28874418	303849053	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q81393367	21593323	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q95856691	261144647705352759086	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q98652797	79600619	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q1516763	41818445	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q66686356	9400149108515668780008	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
-Q969015	41535435	AMBIGUOUS_SHARED_ID	2026-08-28	old cluster still carries an id that applies to this item (LIH LNB:BI8m;=BW) and no other item is confirmed to own it -> ambiguous, needs a human
 Q100451039	312818521	INCONSISTENT	2026-08-28	item already has live VIAF ['8662160364961963680009']; ids also -> 67897906
 Q22162564	66049696	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
-Q602367	11867572	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['121592917']
-Q2960137	11867572	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['121592917']
 Q129627156	120778374	INCONSISTENT	2026-08-28	item already has live VIAF ['88678917']; ids also -> 315732580
-Q1793740	22620224	AMBIGUOUS_SHARED_ID	2026-08-28	old cluster still carries an id that applies to this item (ISNI 0000000083641794) and no other item is confirmed to own it -> ambiguous, needs a human
 Q16650622	5297389	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
 Q68945574	70318376	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['2613157040166067040007']
 Q2589929	38076145	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human
@@ -83,10 +76,6 @@ Q499730	38127673	PROBABLY_CONFLATED	2026-08-28	old cluster holds an id not on th
 Q104814141	39403808	INCONSISTENT	2026-08-28	still in old cluster, but ids also moved to ['64625718'] redirect=[('249200570', None)]
 Q712660	34624603	PROBABLY_CONFLATED	2026-08-29	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human redirect=[('343145616544801380009', None)]
 Q4302903	50384450	PROBABLY_CONFLATED	2026-08-29	old cluster holds an id not on this item and not tied to another item -> unclear, needs a human +frag=['1132173308578338980002'] redirect=[('216173074', None)]
-Q114761344	300080125	DUPLICATE_RANK	2026-08-29	value is live AND deprecated-for-conflation on this item -> contradiction, needs a human
-Q15990005	61665576	DUPLICATE_RANK	2026-08-29	value is live AND deprecated-for-conflation on this item -> contradiction, needs a human
-Q112076909	1101752	DUPLICATE_RANK	2026-08-29	value is live AND deprecated-for-conflation on this item -> contradiction, needs a human
-Q5239230	27805619	DUPLICATE_RANK	2026-08-29	value is live AND deprecated-for-conflation on this item -> contradiction, needs a human
 Q2054	90637919	INCONSISTENT	2026-09-06	still in old cluster, but ids also moved to ['23497389'] +frag=['108566706']
 Q1048	100183222	INCONSISTENT	2026-09-06	still in old cluster, but ids also moved to ['100227925']
 Q1265467		REDIRECT_REVIEW	2026-09-06	redirect target clashes -> review live_review=['188091973']
@@ -130,7 +119,6 @@ Q493332		REDIRECT_REVIEW	2026-09-21	redirect target clashes -> review live_revie
 Q503230	171188650	AMBIGUOUS_SHARED_ID	2026-09-22	old cluster still carries an id that applies to this item (ISNI 0000000455716698) and no other item is confirmed to own it -> ambiguous, needs a human +frag=['264465143', '29149542791100301553', '30158790624438851391', '82158790510338850211']
 Q518300	290064523	INCONSISTENT	2026-09-22	still in old cluster, but ids also moved to ['110870507'] +frag=['11167760053313572106', '99158790722938852156']
 Q550318		REDIRECT_FIX	2026-09-22	live VIAF redirected / withdrawn redirect=[('7125163570596016620008', None)] live_review=['121146998603318942739']
-Q606014	173803147	RELABEL_ONLY	2026-09-22	old cluster no longer holds the person; clean cluster already live +frag=['11168168450848041312'] live_review=['88048519']
 Q696040		REDIRECT_REVIEW	2026-09-23	redirect target clashes -> review live_review=['344144783230445841396']
 Q722430	100249731	INCONSISTENT	2026-09-23	still in old cluster, but ids also moved to ['237986203']
 Q775372	34093544	LIST_REDIRECT	2026-09-23	old cluster redirects to 137776783 +frag=['3263159478163727990002']
@@ -232,3 +220,44 @@ Q51831427		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_rev
 Q52131151		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_review=['76159032777601182422']
 Q53501251		REDIRECT_REVIEW	2026-12-07	redirect target clashes -> review live_review=['77149542609300300788']
 Q55725367		REDIRECT_REVIEW	2026-12-11	redirect target clashes -> review live_review=['130146416']
+Q104443		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('35145542357296641052', '47054850', 'Q112416898'), ('67258983', '47054850', 'Q112416898')]
+Q1138661		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('45415961', '55087678', 'Q5181139')]
+Q12768248		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('5826376', '100386277', 'Q112382858')]
+Q1359289		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('250950730', '33542477', 'Q132887172')]
+Q15431678		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('34625035', '100982318', 'Q133027042')]
+Q15437352		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('285076445', '21572795', 'Q613193')]
+Q1555630		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('2576155648123018330008', '62291254', 'Q15454803')]
+Q15834218		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('657155919062639730009', '20801652', 'Q15834219')]
+Q16174600		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('1727157226592185410007', '233824388', 'Q43141898')]
+Q16945539		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('278116198', '313135098', 'Q6241314'), ('9821982', '313135098', 'Q6241314')]
+Q17501996		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('57499520', '4898155919096439730004', 'Q65464987')]
+Q19842099		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('43222439', '265440153', 'Q139067859')]
+Q21344610		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('294324938', '93376379', 'Q2806080')]
+Q21538256		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('53527213', '31685489', 'Q8009494,Q20738677')]
+Q21542144		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('195159234594103372146', '88040985', 'Q108088679')]
+Q22088235		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('95791284', '1172152636190720052675', 'Q138766307')]
+Q22111693		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('9614155769106127880004', '80894869', 'Q535127')]
+Q2424767		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('284372744', '250835633', 'Q772564')]
+Q27908782		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('299637912', '21163092008095070003', 'Q112526346')]
+Q2896600		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('346159234774503372722', '318824', 'Q126918948')]
+Q3101650		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('214149066623365602294', '70701129', 'Q4749274')]
+Q3165813		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('22298522', '311716161', 'Q70845829')]
+Q3175826		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('88923278', '221847989', 'Q3175829')]
+Q3557601		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('3501152080593107230009', '57865418', 'Q57050129')]
+Q3610018		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('86143126', '111586057', 'Q102249577')]
+Q3769952		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('5105159248550904870003', '31812610', 'Q122973684')]
+Q4025364		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('281492399', '302218493', 'Q133260305')]
+Q4077203		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('2842166414906602740009', '37099303', 'Q112536107')]
+Q42853649		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('74219367', '209036496', 'Q133577394')]
+Q4485195		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('119023464', '171326712', 'Q139199947')]
+Q47159027		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('6884164963969724300000', '34698549', 'Q92409068')]
+Q47542637		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('37073824', '12806697', 'Q130770483')]
+Q6112031		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('100911495', '68432912', 'Q18021260'), ('317275182', '61632810', 'Q3157159')]
+Q6283727		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('120145857119322922894', '41389369', 'Q4122411')]
+Q704965		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('60374050', '54230251', 'Q7325180')]
+Q7153470		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('83994558', '65549423', 'Q120576358')]
+Q7341457		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('199788576', '103651885', 'Q112368343')]
+Q9376453		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('165862617', '248144782715034095143', 'Q108121333')]
+Q93838935		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('38001346', '308783271', 'Q112451318')]
+Q978054		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('4740148269735805230006', '44173133', 'Q106084780')]
+Q138779988	198924154	INCONSISTENT	2026-12-12	still in old cluster, but ids also moved to ['279154387507730970004'] live_review=[('308694409', '198924154', 'Q138779988 (deprecated here)')]

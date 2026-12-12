@@ -103,6 +103,7 @@ import io
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -246,7 +247,11 @@ class Result:
     live_redirects: list[tuple[str, str | None]] = field(default_factory=list)
     # (old_live_value, target-or-None) -> deprecate old (P2241=redirect), add target
     live_withdrawn: list[str] = field(default_factory=list)  # deprecate (withdrawn)
-    live_review: list[str] = field(default_factory=list)     # redirect target clashes
+    # (old, redirect target, owner QIDs): target clashes with another item -> review
+    live_review: list[tuple[str, str, str]] = field(default_factory=list)
+    # (old, redirect target, owner QIDs): target is provably someone else's ->
+    # deprecate old as 'refers to a different subject' (Q35773207)
+    live_wrong: list[tuple[str, str, str]] = field(default_factory=list)
     # Rival cluster(s) to flag for review alongside an un-deprecate (the clean old
     # cluster is adopted, but an id also lands in a foreign cluster -> maybe a mix).
     rival_review: list[str] = field(default_factory=list)
@@ -876,25 +881,70 @@ def _redirect_target(res: ViafLookupResult) -> str:
     return target if VIAF_ID_RE.match(target) else ""
 
 
+def _norm_name(text: str) -> str:
+    """Casefolded, accent- and punctuation-free name, for a same-name check."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(re.sub(r"[^\w]+", " ", plain.casefold()).split())
+
+
+def _item_names(qid: str) -> set[str]:
+    """The item's en and mul labels, normalised (empty set if unreadable)."""
+    try:
+        it = pwb.ItemPage(get_repo(), qid)
+        it.get()
+    except Exception:  # noqa: BLE001 -- a missing label just disables the guard
+        return set()
+    return {_norm_name(it.labels[k]) for k in ("en", "mul") if it.labels.get(k)}
+
+
+def _matching_ids(qid: str, cluster: ViafLookupResult, auth_ids: list[AuthId]) -> list[str]:
+    """This item's authority ids that ``cluster`` holds, as 'CODE:nsid'."""
+    hits = []
+    for code, records in cluster.source_mapping.items():
+        if code == WKP:
+            continue
+        for nsid, content_id in records:
+            if _item_has_matching_id(qid, code, nsid, content_id, auth_ids):
+                hits.append(f"{code}:{nsid}")
+    return hits
+
+
 def resolve_live_status(
     viaf: "BudgetedViaf", qid: str, unconfirmed_live: list[str],
-    v_all: set[str], do_wdqs: bool,
-) -> tuple[list[tuple[str, str | None]], list[str], list[str]]:
+    v_all: set[str], do_wdqs: bool, match_ids: list[AuthId] | None = None,
+    v_deprecated: set[str] | None = None,
+) -> tuple[list[tuple[str, str | None]], list[str],
+           list[tuple[str, str, str]], list[tuple[str, str, str]]]:
     """For each live P214 the item's own ids did NOT resolve to, query VIAF and
-    work out whether it has gone stale. Returns (redirects, withdrawn, review):
+    work out whether it has gone stale. Returns (redirects, withdrawn, review, wrong):
 
       redirects  (old, target-or-None): VIAF redirects old -> target. target is
                  None when the target is already on this item (just deprecate old);
                  otherwise the target is unused elsewhere and safe to add.
       withdrawn  old values whose VIAF record is abandoned/withdrawn.
-      review     old values whose redirect target is already on another Wikidata
-                 item (a human should decide) -- left untouched.
+      review     (old, target, owners): the redirect target is already on another
+                 Wikidata item and the case is not clear-cut -- left untouched.
+      wrong      (old, target, owners): the redirect target is on another item and
+                 is provably not this person's -- it holds none of this item's
+                 ids, VIAF does not link it to this item, and no owner carries the
+                 same name (a same-name owner may be a duplicate item, so that
+                 goes to review). The old value was never this person's VIAF ->
+                 deprecate it as 'refers to a different subject' (Q35773207).
+
+    ``match_ids`` are the item's authority ids for the overlap check, ISNI/FAST
+    included (they match reliably even if they are poor to look up). Without them
+    the target is not fetched and every clash goes to review. ``owners`` is the
+    comma-joined QIDs holding the target (any rank).
 
     Only the unconfirmed live values are queried (the resolved ones are known
-    FOUND), so the extra VIAF calls are spent only on genuinely suspect ids."""
+    FOUND), so the extra VIAF calls are spent only on genuinely suspect ids; a
+    clash costs one more call (the target cluster)."""
     redirects: list[tuple[str, str | None]] = []
     withdrawn: list[str] = []
-    review: list[str] = []
+    review: list[tuple[str, str, str]] = []
+    wrong: list[tuple[str, str, str]] = []
+    own_names: set[str] | None = None
     for live in sorted(unconfirmed_live):
         st = viaf.cluster(live)
         if st.status == ViafStatus.REDIRECT:
@@ -902,21 +952,43 @@ def resolve_live_status(
             if not target:
                 continue  # malformed redirect -> leave the statement alone
             if target in v_all:
-                redirects.append((live, None))  # target already on the item
+                if target in (v_deprecated or set()):
+                    # VIAF folded a live value INTO a cluster this item deprecated
+                    # (e.g. for conflation): deprecating the live value would leave
+                    # only the deprecated one -> a human decides.
+                    review.append((live, target, f"{qid} (deprecated here)"))
+                else:
+                    redirects.append((live, None))  # target already live on the item
                 continue
             try:
-                dup = used_on_other_item(target, qid, None, do_wdqs)
+                owners = (sorted(_items_with_viaf(target, qid), key=lambda q: int(q[1:]))
+                          if do_wdqs else [])
             except WdqsQueryError:
-                review.append(live)  # cannot verify unused -> human
+                review.append((live, target, ""))  # cannot verify unused -> human
                 continue
-            if dup:
-                review.append(live)
-            else:
+            if not owners:
                 redirects.append((live, target))
+                continue
+            entry = (live, target, ",".join(owners))
+            if not match_ids:
+                review.append(entry)
+                continue
+            tgt = viaf.cluster(target)
+            if tgt.status != ViafStatus.FOUND:
+                review.append(entry)
+                continue
+            wkp = {n for n, _ in tgt.source_mapping.get(WKP, []) if n}
+            if own_names is None:
+                own_names = _item_names(qid)
+            same_name = any(own_names & _item_names(o) for o in owners)
+            if not _matching_ids(qid, tgt, match_ids) and qid not in wkp and not same_name:
+                wrong.append(entry)
+            else:
+                review.append(entry)
         elif st.status in (ViafStatus.ABANDONED, ViafStatus.NOT_FOUND, ViafStatus.EMPTY):
             withdrawn.append(live)
         # FOUND: a valid live cluster the ids just did not resolve to -> leave it.
-    return redirects, withdrawn, review
+    return redirects, withdrawn, review, wrong
 
 
 # --------------------------------------------------------------------------- #
@@ -1208,8 +1280,10 @@ def evaluate(
         frag_clusters = sorted(benign - v_all - ({new_cluster} if new_cluster else set()))
         # Stale live P214s: a live VIAF the item's own ids did NOT resolve to may
         # have been redirected or withdrawn on VIAF's side. Check only those.
-        live_redirects, live_withdrawn, live_review = resolve_live_status(
+        live_redirects, live_withdrawn, live_review, live_wrong = resolve_live_status(
             viaf, qid, sorted(v_live - clusters_hit), v_all, do_wdqs,
+            match_ids=collect_auth_ids(item, sources, set()),
+            v_deprecated=v_all - v_live,
         )
         # When we un-deprecate a clean old cluster but the ids ALSO land in a
         # foreign rival cluster, flag that rival for review (split the two).
@@ -1224,7 +1298,7 @@ def evaluate(
             frag_clusters=frag_clusters, n_auth_ids=len(auth_ids),
             n_clusters=len(clusters_hit), live_redirects=live_redirects,
             live_withdrawn=live_withdrawn, live_review=live_review,
-            rival_review=rival_review,
+            live_wrong=live_wrong, rival_review=rival_review,
         )
     except (BudgetExceeded, ViafRateLimitExceeded):
         raise
@@ -1280,10 +1354,12 @@ def evaluate_multi_viaf(
                 evaluate(c, sources, viaf, start_pid, do_wdqs, ignore)
                 for c in conflation
             ]
-        redirects, withdrawn, review = resolve_live_status(
-            viaf, qid, sorted(v_norm), v_all, do_wdqs
+        redirects, withdrawn, review, wrong = resolve_live_status(
+            viaf, qid, sorted(v_norm), v_all, do_wdqs,
+            match_ids=collect_auth_ids(item, sources, set()),
+            v_deprecated=v_all - v_norm,
         )
-        if redirects or withdrawn:
+        if redirects or withdrawn or wrong:
             outcome, detail = "REDIRECT_FIX", "live VIAF redirected / withdrawn"
         elif review:
             outcome, detail = "REDIRECT_REVIEW", "redirect target clashes -> review"
@@ -1292,7 +1368,7 @@ def evaluate_multi_viaf(
         return [Result(
             qid, "", outcome, detail=detail, viaf_calls=viaf.calls - before,
             n_clusters=len(v_norm), live_redirects=redirects,
-            live_withdrawn=withdrawn, live_review=review,
+            live_withdrawn=withdrawn, live_review=review, live_wrong=wrong,
         )]
     except (BudgetExceeded, ViafRateLimitExceeded):
         raise
@@ -1344,9 +1420,10 @@ def write_report(results: list[Result], viaf_calls: int, stopped: str | None, ou
     red = sum(len(r.live_redirects) for r in results)
     wdn = sum(len(r.live_withdrawn) for r in results)
     rev = sum(len(r.live_review) for r in results)
-    if red or wdn or rev:
-        print(f"  (live-P214 fixes: {red} redirect, {wdn} withdrawn; {rev} redirect "
-              f"target(s) clash -> review)", file=out)
+    wrg = sum(len(r.live_wrong) for r in results)
+    if red or wdn or rev or wrg:
+        print(f"  (live-P214 fixes: {red} redirect, {wdn} withdrawn, {wrg} other "
+              f"person's cluster; {rev} redirect target(s) clash -> review)", file=out)
     print("", file=out)
     # Per-item detail, grouped by outcome in the order above.
     by_outcome: dict[str, list[Result]] = {}
@@ -1419,6 +1496,19 @@ def _load_state_dated(path: Path) -> dict[tuple[str, str], date | None]:
     return dated
 
 
+def _load_state_latest(path: Path) -> dict[tuple[str, str], str]:
+    """Last recorded 'outcome<TAB>detail' per key (file order = append order)."""
+    latest: dict[tuple[str, str], str] = {}
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) >= 3 and parts[0].startswith("Q"):
+                    latest[(parts[0].strip(), parts[1].strip())] = (
+                        parts[2].strip() + "\t" + (parts[4].strip() if len(parts) > 4 else ""))
+    return latest
+
+
 def _load_state_keys(path: Path) -> set[tuple[str, str]]:
     """(qid, viaf_dep) keys recorded in a state file (dates ignored)."""
     return set(_load_state_dated(path))
@@ -1458,6 +1548,8 @@ def _live_summary(r: "Result") -> str:
         parts.append(f"redirect={r.live_redirects}")
     if r.live_withdrawn:
         parts.append(f"withdrawn={r.live_withdrawn}")
+    if r.live_wrong:
+        parts.append(f"wrong={r.live_wrong}")
     if r.live_review:
         parts.append(f"live_review={r.live_review}")
     if r.rival_review:
@@ -1489,6 +1581,7 @@ def record_state(
     done = _active_keys(DONE_FILE, recheck_after_days)
     checked = _active_keys(CHECKED_FILE, recheck_after_days)
     review, errors = _load_state_keys(REVIEW_FILE), _load_state_keys(ERROR_FILE)
+    review_latest = _load_state_latest(REVIEW_FILE)
     added = {"done": 0, "review": 0, "checked": 0, "error": 0}
     for r in results:
         key = (r.qid, r.viaf_dep)
@@ -1497,7 +1590,8 @@ def record_state(
                 _append_state(ERROR_FILE, r); errors.add(key); added["error"] += 1
             continue
         pending_edit = (r.outcome in _EDIT_OUTCOMES or bool(r.frag_clusters)
-                        or bool(r.live_redirects) or bool(r.live_withdrawn))
+                        or bool(r.live_redirects) or bool(r.live_withdrawn)
+                        or bool(r.live_wrong))
         review_primary = (r.outcome in _REVIEW_OUTCOMES or bool(r.live_review)
                           or bool(r.rival_review))
         if pending_edit:
@@ -1510,8 +1604,13 @@ def record_state(
                     _append_state(REVIEW_FILE, r); review.add(key); added["review"] += 1
             # else: still pending, do not record
         elif review_primary:
-            if key not in review:
+            # A re-check (--recheck-review / --only) that finds the same item still
+            # needing a human appends a fresh line only when what it found changed
+            # (e.g. the other item is now recorded); review_to_wiki shows the latest.
+            now = f"{r.outcome}\t{(r.detail + _live_summary(r)).strip()}"
+            if key not in review or review_latest.get(key) != now:
                 _append_state(REVIEW_FILE, r); review.add(key); added["review"] += 1
+                review_latest[key] = now
         elif r.outcome == "LIVE_VIAF_OK":         # scanned, nothing to do
             if key not in checked:
                 _append_state(CHECKED_FILE, r); checked.add(key); added["checked"] += 1
@@ -1646,7 +1745,7 @@ def apply_edits(
     by_qid: dict[str, list[Result]] = {}
     for r in results:
         if (r.outcome in _EDIT_OUTCOMES or r.frag_clusters
-                or r.live_redirects or r.live_withdrawn):
+                or r.live_redirects or r.live_withdrawn or r.live_wrong):
             by_qid.setdefault(r.qid, []).append(r)
 
     edited: set[str] = set()
@@ -1666,6 +1765,10 @@ def apply_edits(
             for old, tgt in r.live_redirects:
                 live_redirects.setdefault(old, tgt)
         live_withdrawn = {v for r in rows for v in r.live_withdrawn}
+        live_wrong: dict[str, tuple[str, str]] = {}
+        for r in rows:
+            for old, tgt, owners in r.live_wrong:
+                live_wrong.setdefault(old, (tgt, owners))
         try:
             item = pwb.ItemPage(get_repo(), qid)
             item.get(force=True)  # fresh, so ranks/refs and add-dedup see reality
@@ -1740,6 +1843,23 @@ def apply_edits(
                 if claim is not None:
                     _deprecate_with_reason(claim, wd.QID_WITHDRAWN_IDENTIFIER_VALUE)
                     wdpage.claim_changed(claim)
+            # A live value that redirects to another person's cluster (holds none
+            # of this item's ids) was never this person's VIAF. Re-check right
+            # before writing that the target is still on another item.
+            for old, (tgt, _owners) in sorted(live_wrong.items()):
+                claim = _find_live_claim(item, old)
+                if claim is None:
+                    continue
+                try:
+                    others = _items_with_viaf(tgt, qid)
+                except WdqsQueryError:
+                    pwb.warning(f"{qid}: cannot verify owner of {tgt}; skipping")
+                    continue
+                if not others:
+                    pwb.warning(f"{qid}: {tgt} no longer on another item; skipping")
+                    continue
+                _deprecate_with_reason(claim, wd.QID_REFERS_TO_DIFFERENT_PERSON)
+                wdpage.claim_changed(claim)
             wdpage.summary = "VIAF de-conflation"
             if wdpage.apply():
                 edited.add(qid)
@@ -1749,6 +1869,9 @@ def apply_edits(
                     extra += f" redirect={sorted(live_redirects)}"
                 if live_withdrawn:
                     extra += f" withdrawn={sorted(live_withdrawn)}"
+                if live_wrong:
+                    extra += " wrong=" + ", ".join(
+                        f"{o}->{t} on {w}" for o, (t, w) in sorted(live_wrong.items()))
                 pwb.output(
                     f"{verb} {qid}: add={sorted(adds)} relabel={sorted(relabels)} "
                     f"undeprecate={sorted(undeprecates)} stamp={sorted(stamps)}{extra}"
