@@ -261,3 +261,4 @@ Q9376453		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_revi
 Q93838935		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('38001346', '308783271', 'Q112451318')]
 Q978054		REDIRECT_REVIEW	2026-12-12	redirect target clashes -> review live_review=[('4740148269735805230006', '44173133', 'Q106084780')]
 Q138779988	198924154	INCONSISTENT	2026-12-12	still in old cluster, but ids also moved to ['279154387507730970004'] live_review=[('308694409', '198924154', 'Q138779988 (deprecated here)')]
+Q56651425	176145544798596660004	INCONSISTENT	2026-12-14	still in old cluster, but ids also moved to ['9113163513742511230000']
