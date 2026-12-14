@@ -15,7 +15,7 @@ Daily use (on Toolforge the interpreter is ``python3``, not ``python``):
     python3 projects/viaf_deconflate/sync_run.py --save --job    # Toolforge (submit a job)
 
 High replica lag? ``--drain`` classifies the full shard without saving (spends the
-VIAF quota so it doesn't expire, settling the clean items) and ignores maxlag:
+VIAF quota so it doesn't expire, settling the clean items) and lets reads through up to 300 s lag:
 
     python projects/viaf_deconflate/sync_run.py --drain            # lag too high to edit
 

@@ -1472,6 +1472,8 @@ ERROR_FILE = OUTPUT_DIR / "error.txt"      # transient failures -- NOT skipped
 # this many days: VIAF keeps re-clustering, so today's clean multi-VIAF item may
 # redirect a year from now. Review items are skipped until a human clears them.
 RECHECK_AFTER_DAYS = 365
+# --ignore-maxlag (drain): read_maxlag in seconds -- high, but not off.
+IGNORE_MAXLAG_READ_LIMIT = 300
 
 
 def _load_state_dated(path: Path) -> dict[tuple[str, str], date | None]:
@@ -1985,8 +1987,8 @@ def main() -> None:
                          "(e.g. --shard 0/2 here, --shard 1/2 there). Applies to the "
                          "candidate and redirect-scan selections; ignored with --only.")
     ap.add_argument("--ignore-maxlag", action="store_true",
-                    help="do not wait/fail on Wikidata replication lag (bypass "
-                         "maxlag on reads/login), so a classification pass can run "
+                    help="tolerate a high Wikidata lag on reads/login (read_maxlag "
+                         "raised to 300 s), so a classification pass can run "
                          "and spend the VIAF budget when lag is too high to edit. "
                          "REFUSED with --save: writing during high lag is exactly "
                          "what maxlag prevents. Clean (LIVE_VIAF_OK) items still get "
@@ -2000,9 +2002,13 @@ def main() -> None:
             sys.exit("--ignore-maxlag must not be combined with --save: it would "
                      "write during high replication lag. Drop --save (classify "
                      "only) or drop --ignore-maxlag.")
-        pwb.config.maxlag = 10_000  # effectively disable maxlag waiting for reads
-        print("--ignore-maxlag: not waiting on replication lag (reads/login only, "
-              "no edits will be saved).")
+        # pywikibot 11 splits maxlag into read_maxlag / write_maxlag (the old
+        # config.maxlag is gone, so setting it did nothing). Reads are POSTs, so
+        # their lag includes the query-service lag; relax them to a high limit,
+        # not off -- reads still back off in a real outage.
+        pwb.config.read_maxlag = IGNORE_MAXLAG_READ_LIMIT
+        print(f"--ignore-maxlag: reads tolerate up to {IGNORE_MAXLAG_READ_LIMIT} s "
+              "lag (no edits will be saved).")
 
     ensure_login()
     sources = AuthoritySources()
